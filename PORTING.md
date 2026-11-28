@@ -66,6 +66,14 @@ had previously compiled.
 6. **`IPV6_RECVPKTINFO`/`IPV6_PKTINFO` undeclared** (`airscan-wsdd.c`) —
    Darwin hides the RFC 3542 API behind `-D__APPLE_USE_RFC_3542`, which
    must be defined before `<netinet/in.h>`, hence the Makefile.
+7. **`conflicting types for 'compat_pipe2'`** (`airscan-compat-avahi.c`,
+   macOS 27 SDK) — the macOS 27 SDK adds `pipe2()` (and `dup3()`) to
+   `<sys/unistd.h>`. The `pipe2` macro in `airscan-compat-avahi.h` was
+   defined before `<unistd.h>` was seen, so it renamed the SDK's prototype
+   to `compat_pipe2`. The header now includes `<unistd.h>` before defining
+   the macro — the same fix as `uuid_parse` and `socket()`. The shim is
+   still used on 27, so the binary keeps running on earlier macOS, where
+   the native `pipe2()` does not exist.
 
 The `socket()` macro in `airscan-compat-avahi.h` — which redefines
 `socket()` so existing call sites need no edits, and which looks like the
@@ -191,7 +199,8 @@ use-after-free, cross-thread `quit`, domain helpers,
 - Intel Macs. The Makefile detects the Homebrew prefix, so this is
   expected to work, but it has not been run.
 - Any scanner other than the one in `README.md`, and any macOS version
-  other than 26.
+  other than 26. On macOS 27 (SDK 27.2) only the build, `test-uri`,
+  `test-zeroconf` and `test-compat-eloop.c` have been run, not a scan.
 
 ## Upstream pinning
 
