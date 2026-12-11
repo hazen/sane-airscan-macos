@@ -157,6 +157,16 @@ startup takes around ten seconds because AirSane opens the scanner to
 enumerate options, and with `KeepAlive` and the 10-second default a
 crash-looping daemon would hammer the device.
 
+**`ld: library 'sane' not found` during `sudo make install`** happens when
+the shell exports `LIBRARY_PATH` containing `/opt/homebrew/lib`. CMake (seen
+with 4.5) then counts that directory as an implicit link directory and drops
+AirSane's own `link_directories(/opt/homebrew/lib)` from the link line,
+relying on clang to add it back from the environment. AirSane regenerates
+`version.cpp` on every build, so `make install` relinks, and sudo strips
+`LIBRARY_PATH`, so that relink fails even though the plain `make` before it
+succeeded. `build-macos.sh` runs `cmake` and `make` with `LIBRARY_PATH`
+unset, so CMake writes the `-L` into the link line explicitly.
+
 **Local-network privacy is not the problem**, despite being the obvious
 suspect on recent macOS. A root LaunchDaemon probes over multicast and
 receives responses normally; the log shows `200 OK` coming back from the
@@ -199,8 +209,11 @@ use-after-free, cross-thread `quit`, domain helpers,
 - Intel Macs. The Makefile detects the Homebrew prefix, so this is
   expected to work, but it has not been run.
 - Any scanner other than the one in `README.md`, and any macOS version
-  other than 26. On macOS 27 (SDK 27.2) only the build, `test-uri`,
-  `test-zeroconf` and `test-compat-eloop.c` have been run, not a scan.
+  other than 26 and 27. On macOS 27.2.1 (SDK 27.2) the build, the unit
+  tests, `airscan-discover`, `scanimage -L`, a 300 dpi colour scan, the
+  Bonjour advert, the per-scanner eSCL endpoint, and `scanimage -L`
+  alongside a running AirSane daemon have been verified. Image Capture has
+  not been checked on 27.
 
 ## Upstream pinning
 
