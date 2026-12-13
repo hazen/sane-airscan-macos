@@ -184,14 +184,15 @@ last error was 24: Too many open files`, and `airsaned` crashed several
 times a day (EXC_BAD_ACCESS in `_pthread_tsd_cleanup`, calling a
 destructor at an unmapped address after its library was unloaded). A
 harness looping `sane_init` / `sane_get_devices` / `sane_exit` against
-libsane found:
+libsane (`test-fd-leak.c`; `test-fd-leak.sh` runs it once per backend)
+found, with sane-backends 1.4.0:
 
 - sane-airscan alone returns to its baseline descriptor count every
   cycle.
-- With Homebrew's stock `dll.conf` (~70 backends), each cycle leaks about
-  74 pipes and a socket. About 30 USB backends (the ones using
-  `sanei_usb`/libusb) leak 2 pipes each, and `magicolor` also leaks
-  sockets. `pixma` does not leak.
+- With Homebrew's stock `dll.conf` (~70 backends), each cycle leaks 74
+  pipes and 1 socket. That is 37 backends leaking 2 pipes each, all of
+  them USB backends using `sanei_usb`/libusb, and `magicolor` leaking 1
+  socket on top. `pixma` does not leak.
 - A freshly started daemon held 92 pipes within two minutes; with
   `dll.conf` trimmed to `pixma` (airscan comes from `dll.d`), it held 10.
 

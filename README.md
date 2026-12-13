@@ -172,7 +172,10 @@ crash reports for `airsaned` pile up in `/Library/Logs/DiagnosticReports`.
 Trim `dll.conf` (see below for where it lives) to the backends for
 scanners you actually own. `airscan` is enabled separately through
 `dll.d/airscan` and does not need to be listed. Keep a copy of the
-original, and redo this after `brew upgrade sane-backends`.
+original, and redo this after `brew upgrade sane-backends`. To check
+whether a backend you need is one of the leaky ones, run
+`./test-fd-leak.sh <backend>`; with no arguments it checks your whole
+current list and prints nothing if it is clean.
 
 **HP Easy Scan (or another app) reports a "load document" error when
 scanning from the glass.** Its automatic source selection asked for the
@@ -232,6 +235,7 @@ scanners are expected to work, but reports either way are welcome.
 | `airsane-ignore.conf` | AirSane device ignore list, narrowed so WSD devices are not blacklisted. |
 | `airscan.conf.template` | Manual device entry, for when multicast discovery is unavailable. |
 | `test-compat-eloop.c` | Standalone test for the avahi-replacement event loop. |
+| `test-fd-leak.c`, `test-fd-leak.sh` | Finds SANE backends that leak file descriptors across `sane_init`/`sane_exit`, which is what exhausts AirSane. Run `./test-fd-leak.sh`. |
 | `PORTING.md` | Technical notes: what the patch does, what broke, what is still unverified. |
 
 ## Licence
