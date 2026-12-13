@@ -167,10 +167,50 @@ relying on clang to add it back from the environment. AirSane regenerates
 succeeded. `build-macos.sh` runs `cmake` and `make` with `LIBRARY_PATH`
 unset, so CMake writes the `-L` into the link line explicitly.
 
-**Local-network privacy is not the problem**, despite being the obvious
-suspect on recent macOS. A root LaunchDaemon probes over multicast and
-receives responses normally; the log shows `200 OK` coming back from the
-scanner. Do not pursue this without evidence from the log.
+**Local-network privacy is not the daemon's problem**, despite being the
+obvious suspect on recent macOS. A root LaunchDaemon probes over multicast
+and receives responses normally; the log shows `200 OK` coming back from
+the scanner. Do not pursue this for the daemon without evidence from the
+log. It *can* affect `airscan-discover` and `scanimage` started from a
+terminal: on macOS 27, discovery from an iTerm2 shell that had worked two
+days earlier failed with `send_probe: No route to host` (`EHOSTUNREACH`)
+on every interface while `ping` reached the scanner and the daemon kept
+working. That signature, not an empty device list alone, is the evidence
+to look for.
+
+**File-descriptor exhaustion comes from other SANE backends, not this
+port.** The daemon's log showed `server finished with error status -1,
+last error was 24: Too many open files`, and `airsaned` crashed several
+times a day (EXC_BAD_ACCESS in `_pthread_tsd_cleanup`, calling a
+destructor at an unmapped address after its library was unloaded). A
+harness looping `sane_init` / `sane_get_devices` / `sane_exit` against
+libsane found:
+
+- sane-airscan alone returns to its baseline descriptor count every
+  cycle.
+- With Homebrew's stock `dll.conf` (~70 backends), each cycle leaks about
+  74 pipes and a socket. About 30 USB backends (the ones using
+  `sanei_usb`/libusb) leak 2 pipes each, and `magicolor` also leaks
+  sockets. `pixma` does not leak.
+- A freshly started daemon held 92 pipes within two minutes; with
+  `dll.conf` trimmed to `pixma` (airscan comes from `dll.d`), it held 10.
+
+Whether the crash is caused by the exhaustion, or only shares its trigger
+(AirSane reinitialising SANE, which unloads every backend), is not
+established. The leak is a sane-backends issue worth reporting there.
+
+**Apps can't pick the input source automatically.** HP Easy Scan's
+automatic mode, and similar logic in other apps, reads the `AdfState` the
+scanner reports in eSCL `ScannerStatus`. AirSane never includes it: at
+the pinned revision its `temporaryAdfStatusString()` is never called. It
+would have nothing to report anyway, since SANE has no standard query for
+"paper in the feeder" and sane-airscan only learns the feeder is empty
+when a scan fails with `SANE_STATUS_NO_DOCS`. The printer does know: over
+WSD it reports `InputTrayEmpty`. Making automatic mode work would need
+sane-airscan to expose that state as an option and AirSane to report it.
+Until then the app falls back to the feeder, and an empty feeder produces
+a "load document" error even with a page on the glass. Explicit Flatbed
+and Document Feeder selections both work.
 
 ## Verified and unverified
 
